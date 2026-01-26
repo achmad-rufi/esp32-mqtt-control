@@ -3,48 +3,80 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MQTT LED Controller</title>
+    <title>ESP32 Dashboard</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <style>
-        body { font-family: sans-serif; text-align: center; padding-top: 50px; background: #f4f4f4; }
-        .btn { padding: 15px 30px; font-size: 18px; margin: 10px; cursor: pointer; border: none; border-radius: 5px; color: white; }
-        .on { background-color: #28a745; }
-        .off { background-color: #dc3545; }
-        #status { font-weight: bold; margin-bottom: 20px; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding-top: 50px; background: #eceff1; }
+        .card { background: white; width: 300px; margin: 0 auto; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn { padding: 12px 25px; font-size: 16px; margin: 10px; cursor: pointer; border: none; border-radius: 8px; color: white; transition: 0.3s; }
+        .on { background-color: #2ecc71; }
+        .on:hover { background-color: #27ae60; }
+        .off { background-color: #e74c3c; }
+        .off:hover { background-color: #c0392b; }
+        
+        /* Indikator Status */
+        .status-container { display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+        .dot { height: 12px; width: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; background-color: #bbb; }
+        .online { background-color: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+        .offline { background-color: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
     </style>
 </head>
 <body>
-    <h2>ESP32 LED Controller (via MQTT)</h2>
-    <div id="status">Menghubungkan ke Broker...</div>
-    
-    <button class="btn on" onclick="sendMsg('ON')">NYALAKAN LED</button>
-    <button class="btn off" onclick="sendMsg('OFF')">MATIKAN LED</button>
+
+    <div class="card">
+        <h3>Smart LED Control</h3>
+        
+        <div class="status-container">
+            <span id="stat-dot" class="dot"></span>
+            <span id="stat-text">Mengecek Perangkat...</span>
+        </div>
+
+        <button class="btn on" onclick="sendMsg('ON')">TURN ON</button>
+        <button class="btn off" onclick="sendMsg('OFF')">TURN OFF</button>
+    </div>
 
     <script>
-        // Gunakan port 8000 untuk broker.hivemq.com (Websocket)
         var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
 
-        client.onConnectionLost = function(responseObject) {
-            document.getElementById("status").innerHTML = "Koneksi Terputus: " + responseObject.errorMessage;
-            document.getElementById("status").style.color = "red";
-        };
+        client.onMessageArrived = onMessageArrived;
+        client.onConnectionLost = onConnectionLost;
 
         client.connect({
             onSuccess: function() {
-                document.getElementById("status").innerHTML = "Terhubung ke Broker!";
-                document.getElementById("status").style.color = "green";
-            },
-            useSSL: false
+                console.log("Web Terhubung");
+                // Subscribe ke topik status perangkat
+                client.subscribe("esp32/led/status");
+            }
         });
+
+        function onConnectionLost(responseObject) {
+            document.getElementById("stat-text").innerHTML = "Web Disconnected";
+            document.getElementById("stat-dot").className = "dot offline";
+        }
+
+        function onMessageArrived(message) {
+            if (message.destinationName == "esp32/led/status") {
+                var status = message.payloadString;
+                var dot = document.getElementById("stat-dot");
+                var text = document.getElementById("stat-text");
+
+                if (status === "ONLINE") {
+                    dot.className = "dot online";
+                    text.innerHTML = "ESP32: ONLINE";
+                    text.style.color = "#2ecc71";
+                } else {
+                    dot.className = "dot offline";
+                    text.innerHTML = "ESP32: OFFLINE";
+                    text.style.color = "#e74c3c";
+                }
+            }
+        }
 
         function sendMsg(msg) {
             if (client.isConnected()) {
                 var message = new Paho.MQTT.Message(msg);
-                message.destinationName = "esp32/led/control"; // Harus sama dengan di kode ESP32
+                message.destinationName = "esp32/led/control";
                 client.send(message);
-                console.log("Pesan terkirim: " + msg);
-            } else {
-                alert("Tidak terhubung ke MQTT!");
             }
         }
     </script>
