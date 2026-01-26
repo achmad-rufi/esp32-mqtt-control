@@ -6,79 +6,68 @@
     <title>ESP32 Dashboard</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding-top: 50px; background: #eceff1; }
-        .card { background: white; width: 300px; margin: 0 auto; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .btn { padding: 12px 25px; font-size: 16px; margin: 10px; cursor: pointer; border: none; border-radius: 8px; color: white; transition: 0.3s; }
-        .on { background-color: #2ecc71; }
-        .on:hover { background-color: #27ae60; }
-        .off { background-color: #e74c3c; }
-        .off:hover { background-color: #c0392b; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eaeff2; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 300px; }
         
-        /* Indikator Status */
-        .status-container { display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
-        .dot { height: 12px; width: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; background-color: #bbb; }
-        .online { background-color: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
-        .offline { background-color: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+        #device-status { font-size: 0.9rem; padding: 5px 15px; border-radius: 20px; display: inline-block; margin-bottom: 20px; font-weight: bold; }
+        .online { background: #d4edda; color: #155724; }
+        .offline { background: #f8d7da; color: #721c24; }
+
+        .btn { width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: 0.3s; font-weight: bold; color: white; }
+        .btn-on { background: #2ecc71; }
+        .btn-on:hover { background: #27ae60; }
+        .btn-off { background: #e74c3c; }
+        .btn-off:hover { background: #c0392b; }
+        
+        #broker-log { font-size: 10px; color: #999; margin-top: 15px; }
     </style>
 </head>
 <body>
 
-    <div class="card">
-        <h3>Smart LED Control</h3>
-        
-        <div class="status-container">
-            <span id="stat-dot" class="dot"></span>
-            <span id="stat-text">Mengecek Perangkat...</span>
-        </div>
+<div class="card">
+    <h2>LED Controller</h2>
+    <div id="device-status" class="offline">Device: Offline</div>
+    
+    <button class="btn btn-on" onclick="publish('ON')">TURN ON</button>
+    <button class="btn btn-off" onclick="publish('OFF')">TURN OFF</button>
+    
+    <div id="broker-log">Broker: Disconnected</div>
+</div>
 
-        <button class="btn on" onclick="sendMsg('ON')">TURN ON</button>
-        <button class="btn off" onclick="sendMsg('OFF')">TURN OFF</button>
-    </div>
+<script>
+    const TOPIC_CONTROL = "myunique/led/control";
+    const TOPIC_STATUS = "myunique/led/status";
 
-    <script>
-        var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
+    // Inisialisasi MQTT Client
+    var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
 
-        client.onMessageArrived = onMessageArrived;
-        client.onConnectionLost = onConnectionLost;
+    client.onConnectionLost = (responseObject) => {
+        document.getElementById("broker-log").innerText = "Broker: Disconnected";
+    };
 
-        client.connect({
-            onSuccess: function() {
-                console.log("Web Terhubung");
-                // Subscribe ke topik status perangkat
-                client.subscribe("esp32/led/status");
-            }
-        });
-
-        function onConnectionLost(responseObject) {
-            document.getElementById("stat-text").innerHTML = "Web Disconnected";
-            document.getElementById("stat-dot").className = "dot offline";
+    client.onMessageArrived = (message) => {
+        if (message.destinationName === TOPIC_STATUS) {
+            const statusDiv = document.getElementById("device-status");
+            statusDiv.innerText = "Device: " + message.payloadString;
+            statusDiv.className = message.payloadString === "Online" ? "online" : "offline";
         }
+    };
 
-        function onMessageArrived(message) {
-            if (message.destinationName == "esp32/led/status") {
-                var status = message.payloadString;
-                var dot = document.getElementById("stat-dot");
-                var text = document.getElementById("stat-text");
+    client.connect({
+        onSuccess: () => {
+            document.getElementById("broker-log").innerText = "Broker: Connected";
+            client.subscribe(TOPIC_STATUS); // Berlangganan ke status alat
+        },
+        useSSL: false
+    });
 
-                if (status === "ONLINE") {
-                    dot.className = "dot online";
-                    text.innerHTML = "ESP32: ONLINE";
-                    text.style.color = "#2ecc71";
-                } else {
-                    dot.className = "dot offline";
-                    text.innerHTML = "ESP32: OFFLINE";
-                    text.style.color = "#e74c3c";
-                }
-            }
+    function publish(msg) {
+        if (client.isConnected()) {
+            let message = new Paho.MQTT.Message(msg);
+            message.destinationName = TOPIC_CONTROL;
+            client.send(message);
         }
-
-        function sendMsg(msg) {
-            if (client.isConnected()) {
-                var message = new Paho.MQTT.Message(msg);
-                message.destinationName = "esp32/led/control";
-                client.send(message);
-            }
-        }
-    </script>
+    }
+</script>
 </body>
 </html>
