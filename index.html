@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MQTT LED Controller</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding-top: 50px; background: #f4f4f4; }
+        .btn { padding: 15px 30px; font-size: 18px; margin: 10px; cursor: pointer; border: none; border-radius: 5px; color: white; }
+        .on { background-color: #28a745; }
+        .off { background-color: #dc3545; }
+        #status { font-weight: bold; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h2>ESP32 LED Controller (via MQTT)</h2>
+    <div id="status">Menghubungkan ke Broker...</div>
+    
+    <button class="btn on" onclick="sendMsg('ON')">NYALAKAN LED</button>
+    <button class="btn off" onclick="sendMsg('OFF')">MATIKAN LED</button>
+
+    <script>
+        // Gunakan port 8000 untuk broker.hivemq.com (Websocket)
+        var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
+
+        client.onConnectionLost = function(responseObject) {
+            document.getElementById("status").innerHTML = "Koneksi Terputus: " + responseObject.errorMessage;
+            document.getElementById("status").style.color = "red";
+        };
+
+        client.connect({
+            onSuccess: function() {
+                document.getElementById("status").innerHTML = "Terhubung ke Broker!";
+                document.getElementById("status").style.color = "green";
+            },
+            useSSL: false
+        });
+
+        function sendMsg(msg) {
+            if (client.isConnected()) {
+                var message = new Paho.MQTT.Message(msg);
+                message.destinationName = "esp32/led/control"; // Harus sama dengan di kode ESP32
+                client.send(message);
+                console.log("Pesan terkirim: " + msg);
+            } else {
+                alert("Tidak terhubung ke MQTT!");
+            }
+        }
+    </script>
+</body>
+</html>
