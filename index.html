@@ -36,7 +36,7 @@
 
 <script>
     const TOPIC_CONTROL = "myunique/led/control";
-    const TOPIC_STATUS = "myunique/led/status";
+    const TOPIC_STATUS = "myunique/seruntul/status";
 
     // Inisialisasi MQTT Client
     var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
@@ -53,13 +53,17 @@
         }
     };
 
-    client.connect({
-        onSuccess: () => {
-            document.getElementById("broker-log").innerText = "Broker: Connected";
-            client.subscribe(TOPIC_STATUS); // Berlangganan ke status alat
-        },
-        useSSL: false
-    });
+    // Gunakan port 8884 dan useSSL: true untuk GitHub Pages (HTTPS)
+var client = new Paho.MQTT.Client("broker.hivemq.com", 8884, "web_client_" + Math.random());
+
+client.connect({
+    onSuccess: () => {
+        document.getElementById("broker-log").innerText = "Broker: Connected";
+        client.subscribe(TOPIC_STATUS);
+    },
+    useSSL: true, // WAJIB TRUE jika website diakses via HTTPS/GitHub
+    timeout: 3
+});
 
     function publish(msg) {
         if (client.isConnected()) {
@@ -71,3 +75,4 @@
 </script>
 </body>
 </html>
+
