@@ -38,8 +38,8 @@
     const TOPIC_CONTROL = "myunique/led/control";
     const TOPIC_STATUS = "myunique/seruntul/status";
 
-    // Inisialisasi MQTT Client
-    var client = new Paho.MQTT.Client("broker.hivemq.com", 8000, "web_client_" + Math.random());
+    // Inisialisasi MQTT Client (port 8884 + useSSL: true untuk GitHub Pages HTTPS)
+    const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, "web_client_" + Math.random());
 
     client.onConnectionLost = (responseObject) => {
         document.getElementById("broker-log").innerText = "Broker: Disconnected";
@@ -53,17 +53,14 @@
         }
     };
 
-    // Gunakan port 8884 dan useSSL: true untuk GitHub Pages (HTTPS)
-var client = new Paho.MQTT.Client("broker.hivemq.com", 8884, "web_client_" + Math.random());
-
-client.connect({
-    onSuccess: () => {
-        document.getElementById("broker-log").innerText = "Broker: Connected";
-        client.subscribe(TOPIC_STATUS);
-    },
-    useSSL: true, // WAJIB TRUE jika website diakses via HTTPS/GitHub
-    timeout: 3
-});
+    client.connect({
+        onSuccess: () => {
+            document.getElementById("broker-log").innerText = "Broker: Connected";
+            client.subscribe(TOPIC_STATUS);
+        },
+        useSSL: true, // WAJIB TRUE jika website diakses via HTTPS/GitHub
+        timeout: 3
+    });
 
     function publish(msg) {
         if (client.isConnected()) {
